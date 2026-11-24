@@ -1,0 +1,12 @@
+# Litestream config for the Docker sidecar.
+# Point `bucket` at an S3-compatible bucket (Backblaze B2, Wasabi, R2, S3).
+dbs:
+  - path: /data/cspoa.db
+    replicas:
+      - type: s3
+        bucket: REPLACE_WITH_BUCKET
+        path: cspoa-give
+        region: us-east-1
+        # Backblaze B2 example:
+        # endpoint: https://s3.us-west-004.backblazeb2.com
+        # force-path-style: true

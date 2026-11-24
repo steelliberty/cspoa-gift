@@ -1,0 +1,22 @@
+# Alternative to Docker: run the app directly under systemd on the VPS.
+# Assumes the repo is at /opt/cspoa-give and dependencies are installed.
+[Unit]
+Description=CSPOA Contributions (give.cspoa.org)
+After=network.target
+
+[Service]
+Type=simple
+User=cspoa
+Group=cspoa
+WorkingDirectory=/opt/cspoa-give
+EnvironmentFile=/opt/cspoa-give/.env
+ExecStartPre=/usr/bin/npm run db:migrate
+ExecStartPre=/usr/bin/npm run db:seed
+ExecStart=/usr/bin/npm run start
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

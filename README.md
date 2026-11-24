@@ -1,36 +1,363 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# CSPOA Contributions
 
-## Getting Started
+A standalone contributor portal for **give.cspoa.org**. It handles contributor
+accounts, one-time contributions by card or ACH, receipts (PDF + copyable text),
+a bank-style contribution history with CSV export, an admin area, and a monthly
+activity email to the office.
 
-First, run the development server:
+It is intentionally **not** a WordPress plugin. WordPress stays the marketing
+site; this app runs as a separate container behind nginx on the same VPS, with
+its own SQLite database, auth, and Stripe integration.
+
+> **Status — v1 scope.** One-time contributions, accounts, receipts, history,
+> CSV, admin, and the monthly report are implemented and tested end-to-end in
+> mock mode. Recurring subscriptions are modeled in the schema and the Stripe
+> Billing Portal link is live, but creating recurring contributions and
+> recording renewals is the next milestone. See [Next steps](#next-steps).
+
+---
+
+## Quick start (local)
 
 ```bash
+npm install
+npm run db:migrate
+npm run db:seed
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open <http://localhost:3888>. With the included `.env.local`:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- Payments are simulated (`PAYMENTS_MOCK=1`); no card or bank details are collected.
+- `ADMIN_EMAILS=admin@example.com` — change this to your email.
+- No SMTP is configured, so magic-link emails are logged to the terminal **and**
+  the login page shows the sign-in link directly.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Useful commands:
 
-## Learn More
+```bash
+npm run db:generate   # generate a migration after editing src/db/schema.ts
+npm run db:migrate    # apply migrations
+npm run db:seed       # idempotent defaults (types + settings)
+npm run db:studio     # Drizzle Studio
+npm run build         # production build
+npm start             # production server
+```
 
-To learn more about Next.js, take a look at the following resources:
+`next dev` uses `.next-dev` and production builds use `.next`, so running
+`npm run build` will not corrupt a dev server that is already running.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+---
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Theme
 
-## Deploy on Vercel
+The header has a light/dark switch. It follows the operating system preference
+on a first visit, then stores the explicit choice in `localStorage`. The theme is
+applied by a small inline script in the root layout before first paint, so there
+is no flash of the wrong theme. Both the landing page and the contribution form
+are styled for both modes.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+---
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## How the flow works
+
+1. Contributor opens `/contribute`, fills in business/representative, complete
+   address, phone, email, contribution type, date, amount, and description.
+2. `POST /api/checkout` validates with Zod, upserts the contributor, creates a
+   `pending` contribution, and asks the payment provider for a checkout session.
+3. The browser is sent to Stripe Checkout (card or ACH).
+4. Stripe redirects back to `/api/checkout/complete`, which verifies the session
+   server-side, finalizes the contribution idempotently, signs the contributor
+   in, and redirects to `/contribute/success`.
+5. The Stripe webhook (`/api/webhooks/stripe`) is the durable source of updates:
+   ACH settlement, failures, expirations, and refunds.
+6. On the first successful finalize, a receipt is emailed to the contributor and
+   to the configured office recipients, with a PDF attached.
+7. `/account` shows the statement, profile, CSV export, and the Stripe Billing
+   Portal link.
+
+The **description and type name are snapshotted onto each contribution**. Editing
+the page or a type later never rewrites history.
+
+---
+
+## Environment
+
+Copy `.env.example` to `.env` (or `.env.local` for development) and set:
+
+| Variable | Purpose |
+| --- | --- |
+| `APP_URL` | Public base URL, e.g. `https://give.cspoa.org`. Used in emails and redirects. |
+| `DATABASE_URL` | SQLite path. Docker: `/app/data/cspoa.db`. |
+| `SESSION_SECRET` | 32+ random chars. `openssl rand -base64 48`. |
+| `ADMIN_EMAILS` | Comma-separated bootstrap admins for `/admin`. |
+| `STRIPE_SECRET_KEY` | Stripe secret key. Empty → mock mode. |
+| `STRIPE_WEBHOOK_SECRET` | From the webhook endpoint (`whsec_…`). |
+| `PAYMENTS_MOCK` | `1` to force simulated payments. |
+| `SMTP_URL` / `SMTP_*` | Mail transport. Without it, email is logged and not sent. |
+| `EMAIL_FROM` | From address. |
+| `CRON_SECRET` | Bearer token protecting `/api/cron/monthly`. |
+
+---
+
+## Stripe setup
+
+1. Create the Stripe account and copy the **secret key** to `STRIPE_SECRET_KEY`.
+2. **Enable ACH Direct Debit** in Dashboard → Settings → Payments → Payment
+   methods. The app passes `allowed_payment_method_types` (`card`,
+   `us_bank_account`); methods must be enabled on the account or Checkout will
+   not offer them.
+3. Add a webhook endpoint at `https://give.cspoa.org/api/webhooks/stripe` with
+   these events:
+   - `checkout.session.completed`
+   - `checkout.session.async_payment_succeeded`
+   - `checkout.session.async_payment_failed`
+   - `checkout.session.expired`
+   - `charge.refunded`
+4. Copy the signing secret to `STRIPE_WEBHOOK_SECRET`.
+5. In Dashboard → Billing → **Customer portal**, enable payment-method updates,
+   cancellation, and invoice history. The `/api/billing-portal` route creates a
+   portal session for the contributor.
+
+Local webhook testing:
+
+```bash
+stripe login
+stripe listen --forward-to localhost:3888/api/webhooks/stripe
+# put the printed whsec_… into STRIPE_WEBHOOK_SECRET
+```
+
+> **Note on the Stripe SDK.** This project uses Stripe SDK v23 / the current
+> Checkout API, which replaced `payment_method_types` with
+> `allowed_payment_method_types` (a filter over dynamically eligible methods).
+> ACH must be enabled in the Dashboard for it to appear.
+
+### ACH behavior
+
+ACH is cheaper than cards but settles in several business days and can be
+returned. Stripe shows the payment as unpaid at `checkout.session.completed`;
+the app keeps the contribution `pending` until
+`checkout.session.async_payment_succeeded` (or marks it failed). The success page
+explains that the receipt follows once the payment clears.
+
+---
+
+## Email
+
+Set either `SMTP_URL` (e.g. `smtps://user:pass@smtp.postmarkapp.com:465`) or the
+individual `SMTP_*` variables. Use a provider with SPF/DKIM aligned to
+`cspoa.org` so receipts reach the inbox.
+
+Without SMTP, `sendEmail` logs the message and records it in `email_log`, and
+the login page surfaces the magic link. This makes local development and the
+first deployment testable before mail is configured.
+
+Recipients are admin-editable in **Admin → Settings**:
+
+- **Receipt email recipients** — office/treasurer addresses that receive a copy
+  of every receipt.
+- **Monthly report recipients** — owner/bookkeeper addresses for the monthly CSV.
+
+---
+
+## Admin
+
+Set `ADMIN_EMAILS`, then sign in with that email. The first sign-in creates the
+admin contributor record. `/admin` provides:
+
+- Monthly and all-time totals, contributor count, pending ACH.
+- **Contributions** — full list, CSV export, send the monthly report on demand.
+- **Types** — add, activate, or deactivate the contribution-type dropdown.
+- **Settings** — org names, page intro, default description, disclaimer,
+  receipt recipients, monthly recipients, allow "Other…" type.
+
+---
+
+## Monthly activity email
+
+The report emails the **previous month's settled contributions** to the
+`monthly_recipients`, with a CSV attachment. A manual send is available at
+Admin → Contributions.
+
+Schedule it on the VPS:
+
+```bash
+chmod +x deploy/monthly-report.sh
+
+# /etc/cron.d/cspoa-monthly
+15 6 1 * * root cd /opt/cspoa-give && set -a && . ./.env && set +a && ./deploy/monthly-report.sh >> /var/log/cspoa-monthly.log 2>&1
+```
+
+Or hit the endpoint directly:
+
+```bash
+curl -X POST https://give.cspoa.org/api/cron/monthly \
+  -H "Authorization: Bearer $CRON_SECRET"
+```
+
+Pass `?year=2026&month=11` to re-send a specific month.
+
+---
+
+## Deployment on the same VPS as WordPress
+
+The WordPress box already runs nginx (WordOps). Do **not** run Caddy on the same
+host; it would fight for ports 80/443. Run the Next.js app in Docker on
+`127.0.0.1:3888` and let nginx terminate TLS.
+
+### 1. DNS
+
+In Cloudflare (recommended), add:
+
+```
+Type: A    Name: give    Content: <VPS public IP>    Proxy: Proxied (orange cloud)
+```
+
+The apex/`www` stays on WordPress. `give.cspoa.org` is still your domain; only
+the DNS record points at the same server.
+
+### 2. Environment
+
+```bash
+cd /opt/cspoa-give
+cp .env.example .env
+# edit .env:
+#   APP_URL=https://give.cspoa.org
+#   DATABASE_URL=/app/data/cspoa.db
+#   SESSION_SECRET=...
+#   ADMIN_EMAILS=...
+#   STRIPE_SECRET_KEY=...
+#   STRIPE_WEBHOOK_SECRET=...
+#   SMTP_URL=...
+#   CRON_SECRET=...
+```
+
+### 3. Start the container
+
+```bash
+docker compose up -d --build
+docker compose logs -f app
+curl http://127.0.0.1:3888/api/health
+```
+
+The container applies migrations and seeds defaults on startup. Data lives in
+`./data/cspoa.db` on the host.
+
+### 4. nginx + TLS
+
+Install `deploy/nginx-give.conf` as `/etc/nginx/conf.d/give.cspoa.org.conf`.
+
+- **Let's Encrypt:** temporarily set the Cloudflare record to DNS-only, run
+  `certbot --nginx -d give.cspoa.org`, then re-enable the proxy.
+- **Cloudflare Origin Certificate:** issue one in Cloudflare, save it on the
+  server, and point `ssl_certificate` / `ssl_certificate_key` at it. Keep SSL
+  mode **Full (strict)**.
+
+```bash
+nginx -t && systemctl reload nginx
+```
+
+### 5. Updates
+
+```bash
+cd /opt/cspoa-give
+git pull
+docker compose up -d --build
+docker compose logs -f app
+```
+
+### 6. Backups
+
+SQLite is a single file. Enable Litestream for continuous offsite replication:
+
+1. Create an S3-compatible bucket.
+2. Edit `deploy/litestream.yml`.
+3. Uncomment the `litestream` service in `docker-compose.yml` and set
+   `LITESTREAM_ACCESS_KEY_ID` / `LITESTREAM_SECRET_ACCESS_KEY` in `.env`.
+4. `docker compose up -d`.
+
+Also keep a nightly `sqlite3 data/cspoa.db ".backup ..."` or a volume snapshot.
+Stripe remains the authoritative record for money, so the DB is recoverable in
+principle even from total loss.
+
+---
+
+## Security model
+
+- **No card or bank data is stored.** Stripe Checkout / Billing Portal keep the
+  app in the lightest PCI scope.
+- **Magic-link auth**: 32-byte random tokens, stored only as SHA-256 hashes,
+  single-use, 15-minute expiry. Sessions are signed JWTs in `HttpOnly`,
+  `SameSite=Lax`, `Secure` (production) cookies.
+- **No passwords** to leak or reset. Passkeys can be added later.
+- **Rate limiting** on login and checkout (single-instance, in-memory). Move to
+  Cloudflare rules if the app is ever scaled out.
+- **Same-origin checks** on mutating API routes; Next server actions add their
+  own origin protection.
+- **Webhook signature verification** and event idempotency (`payment_events`).
+- **Append-only money records**: refunds change status; amounts are never edited.
+  Receipt numbers are unique.
+- **CSV formula-injection guard** on exported user-controlled text.
+- **WAF at the edge**: put the subdomain behind Cloudflare (proxied) for WAF,
+  bot protection, and rate limiting. nginx adds HSTS and standard security
+  headers.
+- **Least privilege**: run the app as a dedicated user (systemd unit provided) or
+  a non-root container user; restrict `data/` to that user; keep `.env` at `600`.
+- **PII**: name, address, phone, email, and contribution history. Back up
+  encrypted, restrict DB access, and define a retention policy.
+
+---
+
+## Data model
+
+| Table | Purpose |
+| --- | --- |
+| `contributors` | Account + receipt identity (business, representative, address, phone, email, Stripe customer). |
+| `contribution_types` | Admin-editable dropdown values. |
+| `contributions` | One row per contribution; snapshotted type/description/amount; status, method, receipt number, provider refs. |
+| `subscriptions` | Reserved for recurring contributions. |
+| `magic_tokens` | Hashed, single-use login tokens. |
+| `payment_events` | Stripe webhook idempotency. |
+| `email_log` | Every receipt/login/monthly email and its status. |
+| `settings` | Runtime-editable copy and recipient lists. |
+
+Money source of truth: **Stripe**. The SQLite database is a fast, queryable
+projection used for statements, receipts, and reporting.
+
+---
+
+## Next steps
+
+1. **Recurring contributions.** Add a frequency selector, create Stripe
+   subscription-mode Checkout sessions, store the subscription id, and record
+   each renewal from `invoice.paid` as a new contribution row (so the statement
+   stays complete). The Billing Portal already supports cancellation.
+2. **Additional processors.** `PaymentProvider` in `src/lib/payments/types.ts`
+   is the seam for Square/PayPal.
+3. **Passkeys** alongside magic links.
+4. **Admin audit log** for settings/type changes.
+5. **Multi-tenant / productization.** Add an `orgs` table and Stripe Connect
+   Standard; `contributors` and `contributions` already carry org-scoped IDs.
+
+---
+
+## File map
+
+```
+src/
+  app/
+    contribute/            contribution form + success page
+    account/               statement, profile, CSV export
+    admin/                 dashboard, contributions, types, settings
+    receipt/[id]/          printable receipt + PDF route
+    api/checkout/          create session + completion redirect
+    api/webhooks/stripe/   signed, idempotent webhook handler
+    api/auth/              magic-link request
+    auth/verify/           consume token, create session
+    api/cron/monthly/      monthly report endpoint
+  components/              header/footer, forms, receipt actions
+  db/                      schema, connection, migrations, seed
+  lib/                     auth, payments, receipts, email, settings, CSV
+deploy/                    nginx, systemd, Litestream, cron script
+drizzle/                   generated SQL migrations
+```
