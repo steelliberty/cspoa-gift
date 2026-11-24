@@ -1,6 +1,6 @@
 # CSPOA Contributions
 
-A standalone contributor portal for **give.cspoa.org**. It handles contributor
+A standalone contributor portal for **gift.cspoa.org**. It handles contributor
 accounts, one-time contributions by card or ACH, receipts (PDF + copyable text),
 a bank-style contribution history with CSV export, an admin area, and a monthly
 activity email to the office.
@@ -87,7 +87,7 @@ Copy `.env.example` to `.env` (or `.env.local` for development) and set:
 
 | Variable | Purpose |
 | --- | --- |
-| `APP_URL` | Public base URL, e.g. `https://give.cspoa.org`. Used in emails and redirects. |
+| `APP_URL` | Public base URL, e.g. `https://gift.cspoa.org`. Used in emails and redirects. |
 | `DATABASE_URL` | SQLite path. Docker: `/app/data/cspoa.db`. |
 | `SESSION_SECRET` | 32+ random chars. `openssl rand -base64 48`. |
 | `ADMIN_EMAILS` | Comma-separated bootstrap admins for `/admin`. |
@@ -107,7 +107,7 @@ Copy `.env.example` to `.env` (or `.env.local` for development) and set:
    methods. The app passes `allowed_payment_method_types` (`card`,
    `us_bank_account`); methods must be enabled on the account or Checkout will
    not offer them.
-3. Add a webhook endpoint at `https://give.cspoa.org/api/webhooks/stripe` with
+3. Add a webhook endpoint at `https://gift.cspoa.org/api/webhooks/stripe` with
    these events:
    - `checkout.session.completed`
    - `checkout.session.async_payment_succeeded`
@@ -191,7 +191,7 @@ chmod +x deploy/monthly-report.sh
 Or hit the endpoint directly:
 
 ```bash
-curl -X POST https://give.cspoa.org/api/cron/monthly \
+curl -X POST https://gift.cspoa.org/api/cron/monthly \
   -H "Authorization: Bearer $CRON_SECRET"
 ```
 
@@ -210,10 +210,10 @@ host; it would fight for ports 80/443. Run the Next.js app in Docker on
 In Cloudflare (recommended), add:
 
 ```
-Type: A    Name: give    Content: <VPS public IP>    Proxy: Proxied (orange cloud)
+Type: A    Name: gift    Content: <VPS public IP>    Proxy: Proxied (orange cloud)
 ```
 
-The apex/`www` stays on WordPress. `give.cspoa.org` is still your domain; only
+The apex/`www` stays on WordPress. `gift.cspoa.org` is still your domain; only
 the DNS record points at the same server.
 
 ### 2. Environment
@@ -222,7 +222,7 @@ the DNS record points at the same server.
 cd /opt/cspoa-give
 cp .env.example .env
 # edit .env:
-#   APP_URL=https://give.cspoa.org
+#   APP_URL=https://gift.cspoa.org
 #   DATABASE_URL=/app/data/cspoa.db
 #   SESSION_SECRET=...
 #   ADMIN_EMAILS=...
@@ -245,17 +245,32 @@ The container applies migrations and seeds defaults on startup. Data lives in
 
 ### 4. nginx + TLS
 
-Install `deploy/nginx-give.conf` as `/etc/nginx/conf.d/give.cspoa.org.conf`.
+Install the vhost as `/etc/nginx/sites-available/gift.cspoa.org` and symlink it
+into `/etc/nginx/sites-enabled/`.
 
-- **Let's Encrypt:** temporarily set the Cloudflare record to DNS-only, run
-  `certbot --nginx -d give.cspoa.org`, then re-enable the proxy.
-- **Cloudflare Origin Certificate:** issue one in Cloudflare, save it on the
-  server, and point `ssl_certificate` / `ssl_certificate_key` at it. Keep SSL
-  mode **Full (strict)**.
+For the first certificate, keep an HTTP-only proxy block active (with
+`location /.well-known/acme-challenge/ { root /var/www/html; }`). Then issue it
+with acme.sh:
+
+```bash
+/opt/acme.sh/acme.sh --register-account -m you@cspoa.org --server letsencrypt
+/opt/acme.sh/acme.sh --issue -d gift.cspoa.org --webroot /var/www/html --server letsencrypt
+mkdir -p /etc/letsencrypt/live/gift.cspoa.org
+/opt/acme.sh/acme.sh --install-cert -d gift.cspoa.org \
+  --key-file       /etc/letsencrypt/live/gift.cspoa.org/key.pem \
+  --fullchain-file /etc/letsencrypt/live/gift.cspoa.org/fullchain.pem \
+  --reloadcmd      "systemctl reload nginx"
+```
+
+Then install the full `deploy/nginx-gift.conf` (HTTP redirect + 443 listener)
+and reload:
 
 ```bash
 nginx -t && systemctl reload nginx
 ```
+
+A Cloudflare Origin Certificate also works; point `ssl_certificate` and
+`ssl_certificate_key` at it and keep SSL mode **Full (strict)**.
 
 ### 5. Updates
 

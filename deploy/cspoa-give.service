@@ -1,7 +1,7 @@
 # Alternative to Docker: run the app directly under systemd on the VPS.
 # Assumes the repo is at /opt/cspoa-give and dependencies are installed.
 [Unit]
-Description=CSPOA Contributions (give.cspoa.org)
+Description=CSPOA Contributions (gift.cspoa.org)
 After=network.target
 
 [Service]

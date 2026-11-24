@@ -1,6 +1,6 @@
 # CSPOA Contributions — install guide
 
-This package is the complete `give.cspoa.org` application: contributor accounts,
+This package is the complete `gift.cspoa.org` application: contributor accounts,
 card/ACH contributions, receipts, history/CSV, admin, and the monthly report. It
 runs beside WordPress on the same VPS; WordPress is untouched.
 
@@ -43,7 +43,7 @@ If you prefer a `.zip`, use `unzip cspoa-give-2026-11-23.zip -d /opt` and run
 
 | Variable | What to set |
 | --- | --- |
-| `APP_URL` | Temporary tunnel/SSH URL now; `https://give.cspoa.org` later. Must match the browser URL. |
+| `APP_URL` | Temporary tunnel/SSH URL now; `https://gift.cspoa.org` later. Must match the browser URL. |
 | `ADMIN_EMAILS` | Your email, so you can open `/admin` after a magic-link sign-in. |
 | `PAYMENTS_MOCK` | `1` for a no-money walkthrough; `0` for Stripe. |
 | `STRIPE_SECRET_KEY` | `sk_test_…` or `sk_live_…` from the Stripe account you are using. |
@@ -96,15 +96,33 @@ Encrypt certificate. Use them only for testing, not production.
 
 ## When DNS is ready
 
-1. Add `A  give  <VPS public IP>` at the DNS host (or proxy it through
+1. Add `A  gift  <VPS public IP>` at the DNS host (or proxy it through
    Cloudflare).
-2. Install `deploy/nginx-give.conf` as an nginx server block and issue a
-   certificate (`certbot --nginx -d give.cspoa.org`, or a Cloudflare Origin
-   Certificate).
-3. Set `APP_URL=https://give.cspoa.org` in `.env`.
-4. `sudo docker compose up -d` — no rebuild or code change.
-5. Update the Stripe webhook endpoint to
-   `https://give.cspoa.org/api/webhooks/stripe`.
+2. Keep the HTTP-only vhost active so the ACME challenge can be served, then
+   issue the certificate with acme.sh:
+
+   ```bash
+   /opt/acme.sh/acme.sh --register-account -m you@cspoa.org --server letsencrypt
+   /opt/acme.sh/acme.sh --issue -d gift.cspoa.org \
+     --webroot /var/www/html --server letsencrypt
+   mkdir -p /etc/letsencrypt/live/gift.cspoa.org
+   /opt/acme.sh/acme.sh --install-cert -d gift.cspoa.org \
+     --key-file       /etc/letsencrypt/live/gift.cspoa.org/key.pem \
+     --fullchain-file /etc/letsencrypt/live/gift.cspoa.org/fullchain.pem \
+     --reloadcmd      "systemctl reload nginx"
+   ```
+
+3. Replace the HTTP-only vhost with `deploy/nginx-gift.conf` (HTTP redirect +
+   443 listener), then:
+
+   ```bash
+   nginx -t && systemctl reload nginx
+   ```
+
+4. Set `APP_URL=https://gift.cspoa.org` in `.env`.
+5. `sudo docker compose up -d` — no rebuild or code change.
+6. Update the Stripe webhook endpoint to
+   `https://gift.cspoa.org/api/webhooks/stripe`.
 
 The database and contributions are unchanged; only the public name moves.
 

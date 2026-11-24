@@ -108,14 +108,14 @@ if [ "$mode" = "docker" ]; then
 
 Next steps:
   1. Edit .env:
-       APP_URL          temporary tunnel/SSH URL now; https://give.cspoa.org later
+       APP_URL          temporary tunnel/SSH URL now; https://gift.cspoa.org later
        ADMIN_EMAILS     your email (if you did not enter it above)
        STRIPE_SECRET_KEY / STRIPE_WEBHOOK_SECRET / PAYMENTS_MOCK=0
        SMTP_* / EMAIL_FROM
   2. Apply changed env:  docker compose up -d
   3. Test:               curl http://127.0.0.1:3888/api/health
   4. For DNS-free remote testing, see INSTALL.md ("Test without DNS").
-  5. When DNS is ready, install deploy/nginx-give.conf and a TLS certificate.
+  5. When DNS is ready, install deploy/nginx-gift.conf and a TLS certificate.
 
 EOF
   exit 0
