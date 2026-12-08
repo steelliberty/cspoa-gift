@@ -166,11 +166,41 @@ donation.
 
 ## Email
 
-Set `SMTP_URL` (e.g. `smtps://user:pass@smtp.postmarkapp.com:465`) or the
-individual `SMTP_*` values. Use SPF/DKIM aligned to `cspoa.org`.
+Preferred: `SENDGRID_API_KEY` (a **Mail Send-only** key). The app posts to
+SendGrid's HTTPS API, so it works even when the host blocks outbound SMTP.
 
-Without SMTP, emails are written to the log and `email_log`; the login page shows
-the sign-in link in development. Configure SMTP before inviting contributors.
+Fallback: `SMTP_URL` (e.g. `smtps://user:pass@smtp.postmarkapp.com:465`) or the
+individual `SMTP_*` values.
+
+Without either, emails are written to the log and `email_log`; the login page
+shows the sign-in link in development. Configure email before inviting
+contributors.
+
+## Email responsibilities
+
+The application maintainer owns:
+
+- the SendGrid domain authentication records and their `valid: true` status;
+- `EMAIL_FROM` on the authenticated domain and a monitored `EMAIL_REPLY_TO`;
+- app-level send failures in `email_log` and SendGrid activity;
+- a test send after configuration.
+
+CSPOA / the email administrator owns:
+
+- the domain's SPF, DKIM, and DMARC records;
+- the `rua` mailbox or DMARC monitoring service;
+- interpreting domain-wide DMARC reports and coordinating every sender
+  (the existing mail server, WordPress, SendGrid);
+- not tightening DMARC from `p=none` to `quarantine`/`reject` until every
+  legitimate sender is verified. Notify the app maintainer before changing the
+  policy.
+
+You do **not** need to read raw DMARC XML to operate this app. Verify its own
+mail with a test to a service such as mail-tester.com, or check the
+`Authentication-Results` headers on a Gmail test: `dkim=pass`, `spf=pass`,
+`dmarc=pass`. The free DMARC reader can live with the email administrator; the
+app maintainer only needs to be alerted if the SendGrid/`cspoa.org` path starts
+failing.
 
 ## Admin and monthly report
 

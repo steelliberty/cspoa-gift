@@ -144,13 +144,19 @@ explains that the receipt follows once the payment clears.
 
 ## Email
 
-Set either `SMTP_URL` (e.g. `smtps://user:pass@smtp.postmarkapp.com:465`) or the
-individual `SMTP_*` variables. Use a provider with SPF/DKIM aligned to
-`cspoa.org` so receipts reach the inbox.
+Preferred: `SENDGRID_API_KEY` (Mail Send-only) via the SendGrid HTTPS API.
+Fallback: `SMTP_URL` or the individual `SMTP_*` variables. Use a provider with
+SPF/DKIM aligned to `cspoa.org` so receipts reach the inbox.
 
-Without SMTP, `sendEmail` logs the message and records it in `email_log`, and
-the login page surfaces the magic link. This makes local development and the
-first deployment testable before mail is configured.
+Without email configured, `sendEmail` logs the message and records it in
+`email_log`, and the login page surfaces the magic link. This makes local
+development and the first deployment testable before mail is configured.
+
+The app owns sender configuration (SendGrid domain auth, From/Reply-To, app send
+logs). CSPOA owns the domain's SPF/DKIM/DMARC policy and the DMARC report
+mailbox/service. Start DMARC at `p=none`, and do not tighten it until every
+legitimate sender is verified. See `INSTALL.md` for the full responsibility
+split.
 
 Recipients are admin-editable in **Admin → Settings**:
 
