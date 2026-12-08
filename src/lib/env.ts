@@ -19,6 +19,7 @@ export const env = {
   ),
   stripeSecretKey: process.env.STRIPE_SECRET_KEY ?? "",
   stripeWebhookSecret: process.env.STRIPE_WEBHOOK_SECRET ?? "",
+  sendgridApiKey: process.env.SENDGRID_API_KEY ?? "",
   paymentsMock: bool(process.env.PAYMENTS_MOCK, false) || !process.env.STRIPE_SECRET_KEY,
   email: {
     smtpUrl: process.env.SMTP_URL ?? "",

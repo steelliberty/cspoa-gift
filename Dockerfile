@@ -41,6 +41,11 @@ COPY --from=builder /app/src/db ./src/db
 COPY --from=builder /app/src/lib ./src/lib
 
 RUN mkdir -p /app/data
+RUN groupadd --gid 1001 cspoa \
+  && useradd --uid 1001 --gid 1001 --no-create-home --shell /usr/sbin/nologin cspoa \
+  && chown -R cspoa:cspoa /app
+USER cspoa
+
 EXPOSE 3888
 
 # Apply migrations and seed idempotent defaults on every start, then serve.

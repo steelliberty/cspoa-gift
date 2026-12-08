@@ -8,6 +8,8 @@ services:
       NODE_ENV: production
       # Always use the mounted volume, regardless of the value in .env.
       DATABASE_URL: /app/data/cspoa.db
+    # Run as the dedicated cspoa user; the image also sets this user.
+    user: "1001:1001"
     ports:
       # Bind to loopback only; nginx (WordOps) terminates TLS and proxies here.
       - "127.0.0.1:3888:3888"
