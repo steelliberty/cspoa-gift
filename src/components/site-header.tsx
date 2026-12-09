@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { getSession } from "@/lib/session";
@@ -9,8 +10,23 @@ export async function SiteHeader() {
     <header className="border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 print:hidden">
       <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4">
         <Link href="/" className="flex items-center gap-3">
-          <span className="grid h-10 w-10 place-items-center rounded-lg bg-blue-900 dark:bg-blue-600 text-sm font-bold text-white">
-            C
+          <span className="relative h-11 w-11 shrink-0 overflow-hidden rounded-lg ring-1 ring-slate-200/70 dark:ring-slate-700/70">
+            <Image
+              src="/cspoa-logo-light.png"
+              alt=""
+              width={44}
+              height={44}
+              className="h-11 w-11 object-contain dark:hidden"
+              priority
+            />
+            <Image
+              src="/cspoa-logo-dark.png"
+              alt=""
+              width={44}
+              height={44}
+              className="hidden h-11 w-11 object-contain dark:block"
+              priority
+            />
           </span>
           <span className="leading-tight">
             <span className="block text-sm font-bold tracking-wide text-slate-900 dark:text-slate-100">

@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { getSession } from "@/lib/session";
 import { getSettings } from "@/lib/settings";
@@ -9,6 +10,15 @@ export default async function HomePage() {
   return (
     <div className="space-y-10">
       <section className="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
+        <Image
+          src="/cspoa-banner.png"
+          alt="CSPOA — Uphold, Defend, Protect, Serve"
+          width={1920}
+          height={300}
+          sizes="(max-width: 1152px) 100vw, 1152px"
+          className="h-auto w-full"
+          priority
+        />
         <div className="grid gap-8 p-8 sm:p-12 lg:grid-cols-[1.4fr_1fr] lg:items-center">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-blue-900 dark:text-blue-400">
