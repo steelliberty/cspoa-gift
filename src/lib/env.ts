@@ -9,6 +9,11 @@ const list = (value: string | undefined) =>
     .map((item) => item.trim())
     .filter(Boolean);
 
+const positiveInt = (value: string | undefined, fallback: number) => {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed) : fallback;
+};
+
 const adminEmails = list(process.env.ADMIN_EMAILS).map((email) =>
   email.toLowerCase(),
 );
@@ -28,6 +33,8 @@ export const env = {
   masterAdminEmail,
   stripeSecretKey: process.env.STRIPE_SECRET_KEY ?? "",
   stripeWebhookSecret: process.env.STRIPE_WEBHOOK_SECRET ?? "",
+  stripeProductId: (process.env.STRIPE_PRODUCT_ID ?? "").trim(),
+  minContributionCents: positiveInt(process.env.MIN_CONTRIBUTION_CENTS, 10_000),
   sendgridApiKey: process.env.SENDGRID_API_KEY ?? "",
   paymentsMock: bool(process.env.PAYMENTS_MOCK, false) || !process.env.STRIPE_SECRET_KEY,
   email: {

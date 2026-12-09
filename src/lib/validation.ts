@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { isValidIsoDate, parseAmountToCents, todayIso } from "./money";
+import { formatCents, isValidIsoDate, parseAmountToCents, todayIso } from "./money";
+import { env } from "./env";
 
 export const contributionInputSchema = z.object({
   businessName: z.string().trim().max(200).optional().default(""),
@@ -22,7 +23,17 @@ export const contributionInputSchema = z.object({
     .string()
     .trim()
     .min(1, "Enter an amount")
-    .refine((value) => parseAmountToCents(value) !== null, "Enter a valid amount"),
+    .refine(
+      (value) => parseAmountToCents(value) !== null,
+      "Enter a valid amount",
+    )
+    .refine(
+      (value) => {
+        const cents = parseAmountToCents(value);
+        return cents !== null && cents >= env.minContributionCents;
+      },
+      `Enter at least ${formatCents(env.minContributionCents)}`,
+    ),
   description: z.string().trim().min(2, "Enter a description").max(500),
   methods: z
     .array(z.enum(["card", "ach"]))

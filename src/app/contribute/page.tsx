@@ -4,6 +4,7 @@ import { ContributeForm } from "@/components/contribute-form";
 import { db } from "@/db";
 import { contributionTypes } from "@/db/schema";
 import { requireContributor } from "@/lib/auth";
+import { env } from "@/lib/env";
 import { todayIso } from "@/lib/money";
 import { isMockPayments } from "@/lib/payments";
 import { getSettings } from "@/lib/settings";
@@ -65,6 +66,7 @@ export default async function ContributePage({
         emailReadOnly
         mock={isMockPayments()}
         canceled={params.canceled === "1"}
+        minAmountCents={env.minContributionCents}
       />
     </div>
   );

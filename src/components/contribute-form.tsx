@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { formatCents } from "@/lib/money";
 
 type TypeOption = { id: string; name: string };
 
@@ -27,6 +28,7 @@ type Props = {
   emailReadOnly?: boolean;
   mock: boolean;
   canceled: boolean;
+  minAmountCents: number;
 };
 
 type FormState = {
@@ -49,7 +51,7 @@ type FormState = {
   agree: boolean;
 };
 
-const PRESETS = [50, 100, 250, 500, 1000];
+const PRESETS = [100, 250, 500, 1000, 2500];
 
 function FieldError({
   errors,
@@ -73,7 +75,9 @@ export function ContributeForm({
   emailReadOnly = false,
   mock,
   canceled,
+  minAmountCents,
 }: Props) {
+  const presets = PRESETS.filter((preset) => preset * 100 >= minAmountCents);
   const [values, setValues] = useState<FormState>({
     businessName: contributor?.businessName ?? "",
     repName: contributor?.repName ?? "",
@@ -385,6 +389,9 @@ export function ContributeForm({
             <label className="label" htmlFor="amount">
               Contribution amount
             </label>
+            <p className="mb-2 text-xs text-slate-500 dark:text-slate-400">
+              Minimum {formatCents(minAmountCents)}.
+            </p>
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative">
                 <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-slate-500 dark:text-slate-400">
@@ -394,13 +401,13 @@ export function ContributeForm({
                   id="amount"
                   className="input w-40 pl-7"
                   inputMode="decimal"
-                  placeholder="0.00"
+                  placeholder={(minAmountCents / 100).toFixed(2)}
                   value={values.amount}
                   onChange={(e) => update("amount", e.target.value)}
                   required
                 />
               </div>
-              {PRESETS.map((preset) => (
+              {presets.map((preset) => (
                 <button
                   key={preset}
                   type="button"

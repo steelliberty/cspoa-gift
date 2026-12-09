@@ -61,15 +61,23 @@ export class StripeProvider implements PaymentProvider {
       line_items: [
         {
           quantity: 1,
-          price_data: {
-            currency: input.currency,
-            unit_amount: input.amountCents,
-            product_data: {
-              name: input.description.slice(0, 250),
-              description:
-                "Contribution to CSPOA. Not a tax-deductible donation.",
-            },
-          },
+          price_data: env.stripeProductId
+            ? {
+                currency: input.currency,
+                unit_amount: input.amountCents,
+                product: env.stripeProductId,
+              }
+            : {
+                currency: input.currency,
+                unit_amount: input.amountCents,
+                product_data: {
+                  name: "CSPOA Contribution",
+                  description: `${input.description} — Not a tax-deductible donation.`.slice(
+                    0,
+                    500,
+                  ),
+                },
+              },
         },
       ],
       allowed_payment_method_types: allowedPaymentMethodTypes,
