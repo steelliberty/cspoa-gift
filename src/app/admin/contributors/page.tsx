@@ -14,6 +14,7 @@ export default async function AdminContributorsPage({
     q?: string;
     error?: string;
     promoted?: string;
+    notified?: string;
     found?: string;
   }>;
 }) {
@@ -102,6 +103,11 @@ export default async function AdminContributorsPage({
       {params.promoted === "1" ? (
         <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
           Contributor promoted to admin.
+          {params.notified === "sent"
+            ? " A notification email was sent to them."
+            : params.notified === "failed"
+              ? " The promotion succeeded, but the notification email could not be sent."
+              : ""}
         </div>
       ) : null}
       {params.found === "1" ? (

@@ -20,6 +20,7 @@ export default async function AdminAdminsPage({
     promoted?: string;
     demoted?: string;
     reset?: string;
+    notified?: string;
   }>;
 }) {
   const actor = await requireMaster();
@@ -69,11 +70,21 @@ export default async function AdminAdminsPage({
       {params.demoted === "1" ? (
         <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
           Admin access removed and TOTP cleared.
+          {params.notified === "sent"
+            ? " A notification email was sent to them."
+            : params.notified === "failed"
+              ? " The change succeeded, but the notification email could not be sent."
+              : ""}
         </div>
       ) : null}
       {params.reset === "1" ? (
         <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
           TOTP was reset. The admin must re-enroll on next sign-in.
+          {params.notified === "sent"
+            ? " A notification email was sent to them."
+            : params.notified === "failed"
+              ? " The reset succeeded, but the notification email could not be sent."
+              : ""}
         </div>
       ) : null}
       {params.error ? (

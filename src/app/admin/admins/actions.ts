@@ -13,6 +13,7 @@ import {
   requireMaster,
 } from "@/lib/auth";
 import { createInvitation } from "@/lib/invitations";
+import { notifyAdminDemoted, notifyTotpReset } from "@/lib/role-notify";
 
 export async function inviteAdmin(formData: FormData) {
   const actor = await requireMaster();
@@ -81,15 +82,22 @@ export async function demoteAdmin(formData: FormData) {
     })
     .where(eq(contributors.id, target.id))
     .run();
+
+  const notified = await notifyAdminDemoted({
+    email: target.email,
+    name: target.repName,
+    actorEmail: actor.email,
+  });
+
   logAudit({
     actorId: actor.id,
     action: "admin_demoted",
     entity: "contributor",
     entityId: target.id,
-    meta: { email: target.email },
+    meta: { email: target.email, notified },
   });
   revalidatePath("/admin/admins");
-  redirect("/admin/admins?demoted=1");
+  redirect(`/admin/admins?demoted=1&notified=${notified ? "sent" : "failed"}`);
 }
 
 export async function resetAdminTotp(formData: FormData) {
@@ -105,13 +113,20 @@ export async function resetAdminTotp(formData: FormData) {
     .set({ totpSecret: null, totpEnabledAt: null, updatedAt: new Date() })
     .where(eq(contributors.id, target.id))
     .run();
+
+  const notified = await notifyTotpReset({
+    email: target.email,
+    name: target.repName,
+    actorEmail: actor.email,
+  });
+
   logAudit({
     actorId: actor.id,
     action: "admin_totp_reset",
     entity: "contributor",
     entityId: target.id,
-    meta: { email: target.email },
+    meta: { email: target.email, notified },
   });
   revalidatePath("/admin/admins");
-  redirect("/admin/admins?reset=1");
+  redirect(`/admin/admins?reset=1&notified=${notified ? "sent" : "failed"}`);
 }

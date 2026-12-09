@@ -11,6 +11,7 @@ import {
   normalizeEmail,
   requireMaster,
 } from "@/lib/auth";
+import { notifyAdminPromoted } from "@/lib/role-notify";
 
 export async function promoteContributor(formData: FormData) {
   const actor = await requireMaster();
@@ -37,15 +38,21 @@ export async function promoteContributor(formData: FormData) {
     .where(eq(contributors.id, target.id))
     .run();
 
+  const notified = await notifyAdminPromoted({
+    email: target.email,
+    name: target.repName,
+    actorEmail: actor.email,
+  });
+
   logAudit({
     actorId: actor.id,
     action: "admin_promoted",
     entity: "contributor",
     entityId: target.id,
-    meta: { email: target.email, via: "contributors_search" },
+    meta: { email: target.email, via: "contributors_search", notified },
   });
 
   revalidatePath("/admin/admins");
   revalidatePath("/admin/contributors");
-  redirect(`${back}&promoted=1`);
+  redirect(`${back}&promoted=1&notified=${notified ? "sent" : "failed"}`);
 }
