@@ -7,6 +7,7 @@ import {
   demoteAdmin,
   inviteAdmin,
   resetAdminTotp,
+  resendAdminNotice,
 } from "./actions";
 
 export const metadata = { title: "Admins" };
@@ -21,6 +22,7 @@ export default async function AdminAdminsPage({
     demoted?: string;
     reset?: string;
     notified?: string;
+    noticed?: string;
   }>;
 }) {
   const actor = await requireMaster();
@@ -87,6 +89,17 @@ export default async function AdminAdminsPage({
               : ""}
         </div>
       ) : null}
+      {params.noticed === "sent" ? (
+        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
+          Admin notice sent.
+        </div>
+      ) : null}
+      {params.noticed === "failed" ? (
+        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
+          The notice could not be sent. Check the email configuration and the
+          server log.
+        </div>
+      ) : null}
       {params.error ? (
         <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
           {params.error === "already-admin"
@@ -148,6 +161,17 @@ export default async function AdminAdminsPage({
                     <td className="whitespace-nowrap px-5 py-3 text-right">
                       {!isMaster ? (
                         <div className="flex justify-end gap-3">
+                          {!isSelf ? (
+                            <form action={resendAdminNotice}>
+                              <input type="hidden" name="id" value={admin.id} />
+                              <button
+                                type="submit"
+                                className="text-sm font-semibold text-blue-900 hover:underline dark:text-blue-400"
+                              >
+                                Send notice
+                              </button>
+                            </form>
+                          ) : null}
                           <form action={resetAdminTotp}>
                             <input type="hidden" name="id" value={admin.id} />
                             <button

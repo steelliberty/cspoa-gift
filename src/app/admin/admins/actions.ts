@@ -13,7 +13,7 @@ import {
   requireMaster,
 } from "@/lib/auth";
 import { createInvitation } from "@/lib/invitations";
-import { notifyAdminDemoted, notifyTotpReset } from "@/lib/role-notify";
+import { notifyAdminDemoted, notifyAdminPromoted, notifyTotpReset } from "@/lib/role-notify";
 
 export async function inviteAdmin(formData: FormData) {
   const actor = await requireMaster();
@@ -129,4 +129,38 @@ export async function resetAdminTotp(formData: FormData) {
   });
   revalidatePath("/admin/admins");
   redirect(`/admin/admins?reset=1&notified=${notified ? "sent" : "failed"}`);
+}
+
+/**
+ * Re-sends the "you are an admin" notice. Useful when the account was
+ * promoted before role-change emails existed, or when delivery failed.
+ */
+export async function resendAdminNotice(formData: FormData) {
+  const actor = await requireMaster();
+  const id = String(formData.get("id") ?? "");
+  const target = getContributorById(id);
+  if (
+    !target ||
+    (target.role !== "admin" && target.role !== "master") ||
+    target.status !== "active"
+  ) {
+    redirect("/admin/admins?error=not-found");
+  }
+
+  const notified = await notifyAdminPromoted({
+    email: target.email,
+    name: target.repName,
+    actorEmail: actor.email,
+  });
+
+  logAudit({
+    actorId: actor.id,
+    action: "admin_notice_resent",
+    entity: "contributor",
+    entityId: target.id,
+    meta: { email: target.email, notified },
+  });
+
+  revalidatePath("/admin/admins");
+  redirect(`/admin/admins?noticed=${notified ? "sent" : "failed"}`);
 }
