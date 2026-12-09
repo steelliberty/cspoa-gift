@@ -1,4 +1,5 @@
 import { sendEmail } from "./email";
+import { emailLogoHtml } from "./email-brand";
 import { env } from "./env";
 import { escapeHtml } from "./html";
 import { getSetting } from "./settings";
@@ -40,6 +41,7 @@ async function sendRoleNotice(input: {
         env.appUrl,
       ].join("\n"),
       html: `
+        ${emailLogoHtml()}
         ${body.map((line) => `<p>${escapeHtml(line)}</p>`).join("\n")}
         <p>This change was made by <strong>${escapeHtml(input.actorEmail)}</strong>.</p>
         <p>If you were not expecting it, contact ${escapeHtml(org)} immediately.</p>

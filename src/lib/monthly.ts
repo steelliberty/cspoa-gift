@@ -4,6 +4,7 @@ import {
   getContributionsForMonth,
 } from "./contributions";
 import { sendEmail } from "./email";
+import { emailLogoHtml } from "./email-brand";
 import { escapeHtml } from "./html";
 import { getListSetting, getSettings } from "./settings";
 
@@ -87,6 +88,7 @@ export async function sendMonthlyReport(
     text,
     html: `
       <div style="font-family:Arial,Helvetica,sans-serif;color:#0f172a">
+        ${emailLogoHtml()}
         <h1 style="font-size:18px">${settings.org_name} — ${label}</h1>
         <p><strong>${rows.length}</strong> contribution(s), total <strong>${formatCents(
           totalCents,

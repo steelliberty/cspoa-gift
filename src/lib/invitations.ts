@@ -3,6 +3,7 @@ import { and, desc, eq, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { invitations, type Invitation } from "@/db/schema";
 import { sendEmail } from "./email";
+import { emailLogoHtml } from "./email-brand";
 import { env } from "./env";
 import { escapeHtml } from "./html";
 import { getSetting } from "./settings";
@@ -72,6 +73,7 @@ export async function createInvitation(input: {
 
   const url = `${env.appUrl}/signup?invite=${encodeURIComponent(raw)}`;
   const org = getSetting("org_name");
+  const logo = input.role === "admin" ? emailLogoHtml() : "";
   let emailSent = false;
 
   try {
@@ -88,6 +90,7 @@ export async function createInvitation(input: {
         "If you were not expecting this, you can ignore this email.",
       ].join("\n"),
       html: `
+        ${logo}
         <p>You have been invited to create a <strong>${escapeHtml(org)}</strong> contribution account.</p>
         <p><a href="${escapeHtml(url)}">Create your account</a></p>
         <p>This one-time link expires in ${input.days ?? DEFAULT_TTL_DAYS} days.</p>
@@ -161,6 +164,7 @@ export async function resendInvitation(
 
   const url = `${env.appUrl}/signup?invite=${encodeURIComponent(raw)}`;
   const org = getSetting("org_name");
+  const logo = invitation.role === "admin" ? emailLogoHtml() : "";
   let emailSent = false;
   try {
     await sendEmail({
@@ -175,6 +179,7 @@ export async function resendInvitation(
         `This one-time link expires in ${DEFAULT_TTL_DAYS} days.`,
       ].join("\n"),
       html: `
+        ${logo}
         <p>You have been invited to create a <strong>${escapeHtml(org)}</strong> contribution account.</p>
         <p><a href="${escapeHtml(url)}">Create your account</a></p>
         <p>This one-time link expires in ${DEFAULT_TTL_DAYS} days.</p>
