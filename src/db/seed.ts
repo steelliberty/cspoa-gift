@@ -25,29 +25,29 @@ for (const [key, value] of Object.entries(SETTING_DEFAULTS)) {
     .run();
 }
 
-// Promote existing bootstrap admins and mark them verified. The master is
-// configured by MASTER_ADMIN_EMAIL (falling back to the first ADMIN_EMAILS).
-for (const email of env.adminEmails) {
-  const existing = db
+// Ensure the master admin is always the env-designated master. Other
+// ADMIN_EMAILS entries are bootstrap-only: once an account exists, the role in
+// the database is authoritative, so demoting an admin in /admin/admins sticks.
+if (env.masterAdminEmail) {
+  const master = db
     .select()
     .from(contributors)
-    .where(eq(contributors.email, email))
+    .where(eq(contributors.email, env.masterAdminEmail))
     .limit(1)
     .all()[0];
-  if (!existing) continue;
 
-  const role: "admin" | "master" =
-    email === env.masterAdminEmail ? "master" : "admin";
-  db.update(contributors)
-    .set({
-      role,
-      isAdmin: true,
-      status: "active",
-      emailVerifiedAt: existing.emailVerifiedAt ?? new Date(),
-      updatedAt: new Date(),
-    })
-    .where(eq(contributors.id, existing.id))
-    .run();
+  if (master) {
+    db.update(contributors)
+      .set({
+        role: "master",
+        isAdmin: true,
+        status: "active",
+        emailVerifiedAt: master.emailVerifiedAt ?? new Date(),
+        updatedAt: new Date(),
+      })
+      .where(eq(contributors.id, master.id))
+      .run();
+  }
 }
 
 sqlite.close();

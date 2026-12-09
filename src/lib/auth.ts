@@ -139,12 +139,16 @@ export function findContributorForLogin(email: string) {
   const normalized = normalizeEmail(email);
   const existing = getContributorByEmail(normalized);
   if (existing) {
-    const desired = roleForEmail(normalized);
-    if (isAdminRole(desired) && !isAdminRole(existing.role)) {
+    // The env-designated master is always master. Other ADMIN_EMAILS entries
+    // are bootstrap-only; the database role is authoritative after creation,
+    // so removing an admin in /admin/admins is permanent.
+    if (isMasterEmail(normalized) && existing.role !== "master") {
       db.update(contributors)
         .set({
-          role: desired,
+          role: "master",
           isAdmin: true,
+          status: "active",
+          emailVerifiedAt: existing.emailVerifiedAt ?? new Date(),
           updatedAt: new Date(),
         })
         .where(eq(contributors.id, existing.id))
