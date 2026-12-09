@@ -6,7 +6,6 @@ import { requireMaster } from "@/lib/auth";
 import {
   demoteAdmin,
   inviteAdmin,
-  promoteAdmin,
   resetAdminTotp,
 } from "./actions";
 
@@ -200,25 +199,12 @@ export default async function AdminAdminsPage({
         <section className="card p-6">
           <h2 className="section-title">Promote an existing contributor</h2>
           <p className="muted mt-1">
-            Use this if the person already has an active contributor account.
+            Use the master-only contributor search. You will see the exact
+            account and must type its email to confirm the promotion.
           </p>
-          <form action={promoteAdmin} className="mt-4 flex flex-wrap items-end gap-3">
-            <div className="min-w-56 flex-1">
-              <label className="label" htmlFor="promote-email">
-                Email
-              </label>
-              <input
-                id="promote-email"
-                name="email"
-                type="email"
-                className="input"
-                required
-              />
-            </div>
-            <button type="submit" className="btn-secondary">
-              Promote
-            </button>
-          </form>
+          <Link href="/admin/contributors" className="btn-secondary mt-4">
+            Find a contributor
+          </Link>
         </section>
       </div>
     </div>

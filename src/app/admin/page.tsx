@@ -93,6 +93,12 @@ export default async function AdminPage() {
           <p className="muted mt-1">Receipt recipients, monthly report recipients, page copy.</p>
         </Link>
         {actor.role === "master" ? (
+          <Link href="/admin/contributors" className="card p-5 transition hover:border-blue-300 dark:hover:border-blue-700">
+            <h2 className="font-semibold text-slate-900 dark:text-slate-100">Contributors</h2>
+            <p className="muted mt-1">Master-only search across accounts; promote with typed-email confirmation.</p>
+          </Link>
+        ) : null}
+        {actor.role === "master" ? (
           <Link href="/admin/admins" className="card p-5 transition hover:border-blue-300 dark:hover:border-blue-700">
             <h2 className="font-semibold text-slate-900 dark:text-slate-100">Admins</h2>
             <p className="muted mt-1">Add or remove admins, reset TOTP, manage master access.</p>

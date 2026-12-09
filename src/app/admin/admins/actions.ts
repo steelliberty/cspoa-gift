@@ -27,19 +27,9 @@ export async function inviteAdmin(formData: FormData) {
     if (existing.status !== "active") {
       redirect("/admin/admins?error=inactive");
     }
-    db.update(contributors)
-      .set({ role: "admin", isAdmin: true, updatedAt: new Date() })
-      .where(eq(contributors.id, existing.id))
-      .run();
-    logAudit({
-      actorId: actor.id,
-      action: "admin_promoted",
-      entity: "contributor",
-      entityId: existing.id,
-      meta: { email },
-    });
-    revalidatePath("/admin/admins");
-    redirect("/admin/admins?promoted=1");
+    // Do not blindly promote an existing account from a free-text email.
+    // Send the master to the director with the account in view.
+    redirect(`/admin/contributors?q=${encodeURIComponent(email)}&found=1`);
   }
 
   let emailSent = false;
@@ -66,35 +56,6 @@ export async function inviteAdmin(formData: FormData) {
 
   revalidatePath("/admin/admins");
   redirect(`/admin/admins?invited=${emailSent ? "sent" : "email-failed"}`);
-}
-
-export async function promoteAdmin(formData: FormData) {
-  const actor = await requireMaster();
-  const email = String(formData.get("email") ?? "").trim().toLowerCase();
-  const target = getContributorByEmail(email);
-  if (!target || target.status !== "active") {
-    redirect("/admin/admins?error=not-found");
-  }
-  if (target.role === "master") {
-    redirect("/admin/admins?error=master");
-  }
-  if (target.role === "admin") {
-    redirect("/admin/admins?error=already-admin");
-  }
-
-  db.update(contributors)
-    .set({ role: "admin", isAdmin: true, updatedAt: new Date() })
-    .where(eq(contributors.id, target.id))
-    .run();
-  logAudit({
-    actorId: actor.id,
-    action: "admin_promoted",
-    entity: "contributor",
-    entityId: target.id,
-    meta: { email },
-  });
-  revalidatePath("/admin/admins");
-  redirect("/admin/admins?promoted=1");
 }
 
 export async function demoteAdmin(formData: FormData) {
