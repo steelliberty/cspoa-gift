@@ -31,17 +31,24 @@ export default async function HomePage() {
               {settings.page_intro}
             </p>
             <div className="mt-7 flex flex-wrap gap-3">
-              <Link href="/contribute" className="btn-primary">
-                Make a contribution
-              </Link>
               {session ? (
-                <Link href="/account" className="btn-secondary">
-                  Go to my account
-                </Link>
+                <>
+                  <Link href="/contribute" className="btn-primary">
+                    Make a contribution
+                  </Link>
+                  <Link href="/account" className="btn-secondary">
+                    Go to my account
+                  </Link>
+                </>
               ) : (
-                <Link href="/login" className="btn-secondary">
-                  Sign in to your account
-                </Link>
+                <>
+                  <Link href="/login" className="btn-primary">
+                    Sign in to contribute
+                  </Link>
+                  <Link href="/signup" className="btn-secondary">
+                    Redeem invitation
+                  </Link>
+                </>
               )}
             </div>
           </div>
@@ -69,8 +76,8 @@ export default async function HomePage() {
             Enter your contributor information, choose a type and amount, and pay
             by card or ACH on one page.
           </p>
-          <Link href="/contribute" className="mt-4 inline-block text-sm font-semibold text-blue-900 dark:text-blue-400 hover:underline">
-            Start a contribution →
+          <Link href={session ? "/contribute" : "/login"} className="mt-4 inline-block text-sm font-semibold text-blue-900 dark:text-blue-400 hover:underline">
+            {session ? "Start a contribution →" : "Sign in to contribute →"}
           </Link>
         </div>
         <div className="card p-6">

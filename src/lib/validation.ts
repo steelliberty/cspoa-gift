@@ -33,3 +33,17 @@ export const contributionInputSchema = z.object({
 });
 
 export type ContributionInput = z.infer<typeof contributionInputSchema>;
+
+export const signupProfileSchema = contributionInputSchema.pick({
+  businessName: true,
+  repName: true,
+  addressLine1: true,
+  addressLine2: true,
+  city: true,
+  state: true,
+  postalCode: true,
+  country: true,
+  phone: true,
+});
+
+export type SignupProfile = z.infer<typeof signupProfileSchema>;

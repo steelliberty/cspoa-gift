@@ -62,7 +62,8 @@ export async function GET(req: NextRequest) {
   await createSession({
     contributorId: row.contributor.id,
     email: row.contributor.email,
-    isAdmin: row.contributor.isAdmin,
+    role: row.contributor.role,
+    totpVerified: false,
   });
 
   redirect(`/contribute/success?cid=${cid}`);

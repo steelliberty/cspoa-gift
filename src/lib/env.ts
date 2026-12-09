@@ -9,14 +9,23 @@ const list = (value: string | undefined) =>
     .map((item) => item.trim())
     .filter(Boolean);
 
+const adminEmails = list(process.env.ADMIN_EMAILS).map((email) =>
+  email.toLowerCase(),
+);
+
+const masterAdminEmail = (
+  process.env.MASTER_ADMIN_EMAIL ||
+  adminEmails[0] ||
+  ""
+).toLowerCase();
+
 export const env = {
   appUrl: (process.env.APP_URL ?? "http://localhost:3888").replace(/\/$/, ""),
   databaseUrl: process.env.DATABASE_URL ?? "./data/cspoa.db",
   sessionSecret:
     process.env.SESSION_SECRET ?? "dev-only-insecure-secret-change-me-please",
-  adminEmails: list(process.env.ADMIN_EMAILS).map((email) =>
-    email.toLowerCase(),
-  ),
+  adminEmails,
+  masterAdminEmail,
   stripeSecretKey: process.env.STRIPE_SECRET_KEY ?? "",
   stripeWebhookSecret: process.env.STRIPE_WEBHOOK_SECRET ?? "",
   sendgridApiKey: process.env.SENDGRID_API_KEY ?? "",

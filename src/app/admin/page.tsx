@@ -7,7 +7,7 @@ import { statusLabel } from "@/lib/receipt";
 export const metadata = { title: "Admin" };
 
 export default async function AdminPage() {
-  await requireAdmin();
+  const actor = await requireAdmin();
   const all = getAllContributions();
   const settled = all.filter((row) => row.contribution.status === "succeeded");
 
@@ -75,7 +75,11 @@ export default async function AdminPage() {
         </div>
       </section>
 
-      <section className="grid gap-4 sm:grid-cols-3">
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Link href="/admin/invitations" className="card p-5 transition hover:border-blue-300 dark:hover:border-blue-700">
+          <h2 className="font-semibold text-slate-900 dark:text-slate-100">Invitations</h2>
+          <p className="muted mt-1">Invite contributors and manage one-time signup links.</p>
+        </Link>
         <Link href="/admin/contributions" className="card p-5 transition hover:border-blue-300 dark:hover:border-blue-700">
           <h2 className="font-semibold text-slate-900 dark:text-slate-100">Contributions</h2>
           <p className="muted mt-1">Review activity, export CSV, send the monthly report.</p>
@@ -87,6 +91,20 @@ export default async function AdminPage() {
         <Link href="/admin/settings" className="card p-5 transition hover:border-blue-300 dark:hover:border-blue-700">
           <h2 className="font-semibold text-slate-900 dark:text-slate-100">Settings</h2>
           <p className="muted mt-1">Receipt recipients, monthly report recipients, page copy.</p>
+        </Link>
+        {actor.role === "master" ? (
+          <Link href="/admin/admins" className="card p-5 transition hover:border-blue-300 dark:hover:border-blue-700">
+            <h2 className="font-semibold text-slate-900 dark:text-slate-100">Admins</h2>
+            <p className="muted mt-1">Add or remove admins, reset TOTP, manage master access.</p>
+          </Link>
+        ) : null}
+        <Link href="/admin/audit" className="card p-5 transition hover:border-blue-300 dark:hover:border-blue-700">
+          <h2 className="font-semibold text-slate-900 dark:text-slate-100">Audit log</h2>
+          <p className="muted mt-1">Recent admin, invitation, signup, and authentication events.</p>
+        </Link>
+        <Link href="/admin/security" className="card p-5 transition hover:border-blue-300 dark:hover:border-blue-700">
+          <h2 className="font-semibold text-slate-900 dark:text-slate-100">Security &amp; 2FA</h2>
+          <p className="muted mt-1">Manage TOTP enrollment for this admin account.</p>
         </Link>
       </section>
 

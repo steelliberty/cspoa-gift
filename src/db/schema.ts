@@ -29,6 +29,15 @@ export const contributors = sqliteTable(
     country: text("country").notNull().default("US"),
     phone: text("phone").notNull(),
     isAdmin: integer("is_admin", { mode: "boolean" }).notNull().default(false),
+    role: text("role", { enum: ["contributor", "admin", "master"] })
+      .notNull()
+      .default("contributor"),
+    status: text("status", { enum: ["pending", "active", "disabled"] })
+      .notNull()
+      .default("active"),
+    emailVerifiedAt: integer("email_verified_at", { mode: "timestamp_ms" }),
+    totpSecret: text("totp_secret"),
+    totpEnabledAt: integer("totp_enabled_at", { mode: "timestamp_ms" }),
     stripeCustomerId: text("stripe_customer_id"),
     createdAt: integer("created_at", { mode: "timestamp_ms" })
       .notNull()
@@ -151,6 +160,9 @@ export const magicTokens = sqliteTable(
     id: text("id").primaryKey().$defaultFn(uuid),
     email: text("email").notNull(),
     tokenHash: text("token_hash").notNull(),
+    purpose: text("purpose", { enum: ["login", "signup"] })
+      .notNull()
+      .default("login"),
     expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
     usedAt: integer("used_at", { mode: "timestamp_ms" }),
     createdAt: integer("created_at", { mode: "timestamp_ms" })
@@ -194,6 +206,60 @@ export const emailLog = sqliteTable("email_log", {
 });
 
 /* ------------------------------------------------------------------------- */
+/* Invitations                                                               */
+/* ------------------------------------------------------------------------- */
+
+export const invitations = sqliteTable(
+  "invitations",
+  {
+    id: text("id").primaryKey().$defaultFn(uuid),
+    email: text("email").notNull(),
+    tokenHash: text("token_hash").notNull(),
+    role: text("role", { enum: ["contributor", "admin"] })
+      .notNull()
+      .default("contributor"),
+    expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+    usedAt: integer("used_at", { mode: "timestamp_ms" }),
+    revokedAt: integer("revoked_at", { mode: "timestamp_ms" }),
+    createdBy: text("created_by").references(() => contributors.id, {
+      onDelete: "set null",
+    }),
+    note: text("note"),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .$defaultFn(now),
+  },
+  (table) => [
+    uniqueIndex("invitations_token_hash_unique").on(table.tokenHash),
+    index("invitations_email_idx").on(table.email),
+    index("invitations_created_idx").on(table.createdAt),
+  ],
+);
+
+/* ------------------------------------------------------------------------- */
+/* Admin audit log                                                           */
+/* ------------------------------------------------------------------------- */
+
+export const auditLog = sqliteTable(
+  "audit_log",
+  {
+    id: text("id").primaryKey().$defaultFn(uuid),
+    actorId: text("actor_id").references(() => contributors.id, {
+      onDelete: "set null",
+    }),
+    action: text("action").notNull(),
+    entity: text("entity").notNull(),
+    entityId: text("entity_id"),
+    meta: text("meta"),
+    ip: text("ip"),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .$defaultFn(now),
+  },
+  (table) => [index("audit_log_created_idx").on(table.createdAt)],
+);
+
+/* ------------------------------------------------------------------------- */
 /* Key/value settings                                                        */
 /* ------------------------------------------------------------------------- */
 
@@ -210,3 +276,5 @@ export type NewContributor = typeof contributors.$inferInsert;
 export type Contribution = typeof contributions.$inferSelect;
 export type NewContribution = typeof contributions.$inferInsert;
 export type ContributionType = typeof contributionTypes.$inferSelect;
+export type Invitation = typeof invitations.$inferSelect;
+export type AuditLog = typeof auditLog.$inferSelect;

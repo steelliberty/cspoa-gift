@@ -125,6 +125,45 @@ export function createContribution(
     .all()[0];
 }
 
+export function updateContributorProfile(
+  contributorId: string,
+  fields: {
+    businessName?: string | null;
+    repName: string;
+    addressLine1: string;
+    addressLine2?: string | null;
+    city: string;
+    state: string;
+    postalCode: string;
+    country?: string;
+    phone: string;
+  },
+): Contributor {
+  db.update(contributors)
+    .set({
+      businessName: fields.businessName?.trim() || null,
+      repName: fields.repName.trim(),
+      addressLine1: fields.addressLine1.trim(),
+      addressLine2: fields.addressLine2?.trim() || null,
+      city: fields.city.trim(),
+      state: fields.state.trim(),
+      postalCode: fields.postalCode.trim(),
+      country:
+        (fields.country ?? "US").trim().toUpperCase().slice(0, 2) || "US",
+      phone: fields.phone.trim(),
+      updatedAt: new Date(),
+    })
+    .where(eq(contributors.id, contributorId))
+    .run();
+
+  return db
+    .select()
+    .from(contributors)
+    .where(eq(contributors.id, contributorId))
+    .limit(1)
+    .all()[0];
+}
+
 export function attachCheckout(
   contributionId: string,
   data: { providerRef: string; providerCustomerId?: string },

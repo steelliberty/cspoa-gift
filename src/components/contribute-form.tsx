@@ -24,6 +24,7 @@ type Props = {
   defaultDate: string;
   disclaimer: string;
   contributor: ContributorPrefill;
+  emailReadOnly?: boolean;
   mock: boolean;
   canceled: boolean;
 };
@@ -69,6 +70,7 @@ export function ContributeForm({
   defaultDate,
   disclaimer,
   contributor,
+  emailReadOnly = false,
   mock,
   canceled,
 }: Props) {
@@ -291,8 +293,14 @@ export function ContributeForm({
               value={values.email}
               onChange={(e) => update("email", e.target.value)}
               autoComplete="email"
+              readOnly={emailReadOnly}
               required
             />
+            {emailReadOnly ? (
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                This is the verified email on your account.
+              </p>
+            ) : null}
             <FieldError errors={errors} name="email" />
           </div>
         </div>

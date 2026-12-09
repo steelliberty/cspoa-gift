@@ -1,15 +1,17 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { getContributorById } from "@/lib/auth";
 import {
   attachCheckout,
   createContribution,
   finalizeContribution,
   setStripeCustomer,
-  upsertContributor,
+  updateContributorProfile,
 } from "@/lib/contributions";
 import { env } from "@/lib/env";
 import { parseAmountToCents } from "@/lib/money";
 import { getPaymentProvider, isMockPayments } from "@/lib/payments";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
+import { getSession } from "@/lib/session";
 import { contributionInputSchema } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -29,6 +31,22 @@ function sameOrigin(req: NextRequest): boolean {
 export async function POST(req: NextRequest) {
   if (!sameOrigin(req)) {
     return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
+  }
+
+  const session = await getSession();
+  if (!session) {
+    return NextResponse.json(
+      { error: "Please sign in before making a contribution." },
+      { status: 401 },
+    );
+  }
+
+  const contributorRecord = getContributorById(session.contributorId);
+  if (!contributorRecord || contributorRecord.status !== "active") {
+    return NextResponse.json(
+      { error: "Your account is not active. Please sign in again or contact us." },
+      { status: 403 },
+    );
   }
 
   const ip = clientIp(req.headers);
@@ -66,8 +84,7 @@ export async function POST(req: NextRequest) {
   let contributionId: string | null = null;
 
   try {
-    const contributor = upsertContributor({
-      email: input.email,
+    const contributor = updateContributorProfile(contributorRecord.id, {
       businessName: input.businessName,
       repName: input.repName,
       addressLine1: input.addressLine1,
@@ -79,7 +96,10 @@ export async function POST(req: NextRequest) {
       phone: input.phone,
     });
 
-    const contribution = createContribution(input, contributor.id);
+    const contribution = createContribution(
+      { ...input, email: contributor.email },
+      contributor.id,
+    );
     contributionId = contribution.id;
 
     const base = env.appUrl;

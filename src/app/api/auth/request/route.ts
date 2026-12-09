@@ -42,6 +42,14 @@ export async function POST(req: NextRequest) {
   }
 
   const email = normalizeEmail(parsed.data.email);
+
+  if (!rateLimit(`login-email:${email}`, 5, 15 * 60_000)) {
+    return NextResponse.json(
+      { error: "Too many sign-in attempts for this email. Please wait a few minutes." },
+      { status: 429 },
+    );
+  }
+
   const { url } = await createMagicLink(email);
 
   return NextResponse.json({

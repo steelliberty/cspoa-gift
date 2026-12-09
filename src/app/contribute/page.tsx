@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ContributeForm } from "@/components/contribute-form";
 import { db } from "@/db";
 import { contributionTypes } from "@/db/schema";
-import { getCurrentContributor } from "@/lib/auth";
+import { requireContributor } from "@/lib/auth";
 import { todayIso } from "@/lib/money";
 import { isMockPayments } from "@/lib/payments";
 import { getSettings } from "@/lib/settings";
@@ -25,7 +25,7 @@ export default async function ContributePage({
     .orderBy(asc(contributionTypes.sortOrder), asc(contributionTypes.name))
     .all();
 
-  const contributor = await getCurrentContributor();
+  const contributor = await requireContributor();
 
   return (
     <div className="mx-auto max-w-4xl">
@@ -35,8 +35,8 @@ export default async function ContributePage({
             Make a contribution
           </h1>
           <p className="muted mt-1 max-w-2xl">
-            Complete the form below. An account is created automatically so you
-            can review this contribution and download your receipt later.
+            Your account is verified. Your details are prefilled; you can update
+            them below.
           </p>
         </div>
         <Link href="/account" className="text-sm font-semibold text-blue-900 dark:text-blue-400 hover:underline">
@@ -50,22 +50,19 @@ export default async function ContributePage({
         defaultDescription={settings.default_description}
         defaultDate={todayIso()}
         disclaimer={settings.disclaimer}
-        contributor={
-          contributor
-            ? {
-                email: contributor.email,
-                businessName: contributor.businessName,
-                repName: contributor.repName,
-                addressLine1: contributor.addressLine1,
-                addressLine2: contributor.addressLine2,
-                city: contributor.city,
-                state: contributor.state,
-                postalCode: contributor.postalCode,
-                country: contributor.country,
-                phone: contributor.phone,
-              }
-            : null
-        }
+        contributor={{
+          email: contributor.email,
+          businessName: contributor.businessName,
+          repName: contributor.repName,
+          addressLine1: contributor.addressLine1,
+          addressLine2: contributor.addressLine2,
+          city: contributor.city,
+          state: contributor.state,
+          postalCode: contributor.postalCode,
+          country: contributor.country,
+          phone: contributor.phone,
+        }}
+        emailReadOnly
         mock={isMockPayments()}
         canceled={params.canceled === "1"}
       />
