@@ -37,6 +37,12 @@ export async function GET(req: NextRequest) {
   if (!contributor) redirect("/login?error=noaccount");
   if (contributor.status === "disabled") redirect("/login?error=disabled");
 
+  // A pending invite account that requests a login link has proven ownership
+  // of the email; activate it rather than trapping it behind the invite flow.
+  if (purpose === "login" && contributor.status === "pending") {
+    activateContributor(contributor.email);
+  }
+
   markContributorLogin(contributor.id);
   logAudit({
     actorId: contributor.id,

@@ -138,7 +138,21 @@ export async function consumeMagicLink(
 export function findContributorForLogin(email: string) {
   const normalized = normalizeEmail(email);
   const existing = getContributorByEmail(normalized);
-  if (existing) return existing;
+  if (existing) {
+    const desired = roleForEmail(normalized);
+    if (isAdminRole(desired) && !isAdminRole(existing.role)) {
+      db.update(contributors)
+        .set({
+          role: desired,
+          isAdmin: true,
+          updatedAt: new Date(),
+        })
+        .where(eq(contributors.id, existing.id))
+        .run();
+      return getContributorByEmail(normalized);
+    }
+    return existing;
+  }
 
   const role = roleForEmail(normalized);
   if (!isAdminRole(role)) return null;

@@ -61,20 +61,29 @@ are styled for both modes.
 
 ## How the flow works
 
-1. Contributor opens `/contribute`, fills in business/representative, complete
-   address, phone, email, contribution type, date, amount, and description.
-2. `POST /api/checkout` validates with Zod, upserts the contributor, creates a
+1. An admin creates an invitation at `/admin/invitations`. The link is bound to
+   one email, single-use, and expires (3 days by default).
+2. The recipient opens `/signup`, confirms the locked invited email, and
+   completes their profile.
+3. The app emails a verification link. After verification the account is active
+   and signed in. Admin accounts must then enroll TOTP at `/admin/security`.
+4. A signed-in, active contributor opens `/contribute`; their profile is
+   prefilled and the email is locked.
+5. `POST /api/checkout` requires the session, validates with Zod, creates a
    `pending` contribution, and asks the payment provider for a checkout session.
-3. The browser is sent to Stripe Checkout (card or ACH).
-4. Stripe redirects back to `/api/checkout/complete`, which verifies the session
+6. The browser is sent to Stripe Checkout (card or ACH).
+7. Stripe redirects back to `/api/checkout/complete`, which verifies the session
    server-side, finalizes the contribution idempotently, signs the contributor
    in, and redirects to `/contribute/success`.
-5. The Stripe webhook (`/api/webhooks/stripe`) is the durable source of updates:
+8. The Stripe webhook (`/api/webhooks/stripe`) is the durable source of updates:
    ACH settlement, failures, expirations, and refunds.
-6. On the first successful finalize, a receipt is emailed to the contributor and
+9. On the first successful finalize, a receipt is emailed to the contributor and
    to the configured office recipients, with a PDF attached.
-7. `/account` shows the statement, profile, CSV export, and the Stripe Billing
-   Portal link.
+10. `/account` shows the statement, profile, CSV export, and the Stripe Billing
+    Portal link.
+
+There is **no guest checkout**: `/contribute` and `/api/checkout` require a
+signed-in, active, invited account.
 
 The **description and type name are snapshotted onto each contribution**. Editing
 the page or a type later never rewrites history.
@@ -91,6 +100,8 @@ Copy `.env.example` to `.env` (or `.env.local` for development) and set:
 | `DATABASE_URL` | SQLite path. Docker: `/app/data/cspoa.db`. |
 | `SESSION_SECRET` | 32+ random chars. `openssl rand -base64 48`. |
 | `ADMIN_EMAILS` | Comma-separated bootstrap admins for `/admin`. |
+| `MASTER_ADMIN_EMAIL` | Master admin who can add/remove admins. Defaults to the first `ADMIN_EMAILS` entry. |
+| `SENDGRID_API_KEY` | Preferred email transport (Mail Send-only key, HTTPS API). |
 | `STRIPE_SECRET_KEY` | Stripe secret key. Empty → mock mode. |
 | `STRIPE_WEBHOOK_SECRET` | From the webhook endpoint (`whsec_…`). |
 | `PAYMENTS_MOCK` | `1` to force simulated payments. |
@@ -168,14 +179,25 @@ Recipients are admin-editable in **Admin → Settings**:
 
 ## Admin
 
-Set `ADMIN_EMAILS`, then sign in with that email. The first sign-in creates the
-admin contributor record. `/admin` provides:
+Set `MASTER_ADMIN_EMAIL` (or let it default to the first `ADMIN_EMAILS` entry).
+The first admin sign-in creates the bootstrap admin record and sends the admin to
+`/admin/security` to enroll TOTP. Every later admin login requires both the email
+link and the authenticator code.
+
+`/admin` provides:
 
 - Monthly and all-time totals, contributor count, pending ACH.
+- **Invitations** — create, revoke, and resend one-time, email-bound signup links.
+- **Admins** (master only) — invite or promote admins, remove admin access, reset
+  another admin's TOTP.
+- **Audit log** — admin, invitation, signup, and authentication events.
 - **Contributions** — full list, CSV export, send the monthly report on demand.
 - **Types** — add, activate, or deactivate the contribution-type dropdown.
 - **Settings** — org names, page intro, default description, disclaimer,
   receipt recipients, monthly recipients, allow "Other…" type.
+- **Security & 2FA** — TOTP status for the signed-in admin.
+
+See `deploy/SECURITY-HARDENING.md` for first-login and invitation instructions.
 
 ---
 
@@ -305,27 +327,36 @@ principle even from total loss.
 
 ## Security model
 
+- **Invite-only onboarding**: every contributor is invited by email; magic links
+  only sign in existing active accounts, and `/contribute` plus `/api/checkout`
+  require a session server-side.
+- **Admin TOTP 2FA**: master/admin roles, mandatory authenticator enrollment,
+  and master-controlled admin add/remove/reset.
 - **No card or bank data is stored.** Stripe Checkout / Billing Portal keep the
   app in the lightest PCI scope.
 - **Magic-link auth**: 32-byte random tokens, stored only as SHA-256 hashes,
   single-use, 15-minute expiry. Sessions are signed JWTs in `HttpOnly`,
   `SameSite=Lax`, `Secure` (production) cookies.
+- **CSP**: nonce-based `Content-Security-Policy`, `frame-ancestors 'none'`, HSTS,
+  and hardened response headers. No inline script runs without the nonce.
 - **No passwords** to leak or reset. Passkeys can be added later.
-- **Rate limiting** on login and checkout (single-instance, in-memory). Move to
-  Cloudflare rules if the app is ever scaled out.
+- **Rate limiting** on login, signup, and checkout at the app level, plus
+  gift-only nginx rate limits and a fail2ban jail (see
+  `deploy/SECURITY-HARDENING.md`).
 - **Same-origin checks** on mutating API routes; Next server actions add their
   own origin protection.
 - **Webhook signature verification** and event idempotency (`payment_events`).
 - **Append-only money records**: refunds change status; amounts are never edited.
   Receipt numbers are unique.
 - **CSV formula-injection guard** on exported user-controlled text.
-- **WAF at the edge**: put the subdomain behind Cloudflare (proxied) for WAF,
-  bot protection, and rate limiting. nginx adds HSTS and standard security
-  headers.
-- **Least privilege**: run the app as a dedicated user (systemd unit provided) or
-  a non-root container user; restrict `data/` to that user; keep `.env` at `600`.
+- **No Cloudflare dependency.** Origin hardening is nginx, fail2ban, and the
+  app's own controls; CrowdSec/Altcha are optional defense-in-depth.
+- **Least privilege**: the app runs as the dedicated `cspoa` user in a non-root
+  container; `.env` is `600`, `data/` is `700`, and the old root automation key
+  was removed in favor of a restricted `cspoa-deploy` user.
 - **PII**: name, address, phone, email, and contribution history. Back up
-  encrypted, restrict DB access, and define a retention policy.
+  encrypted (see `deploy/SECURITY-HARDENING.md`), restrict DB access, and define
+  a retention policy.
 
 ---
 
@@ -333,13 +364,15 @@ principle even from total loss.
 
 | Table | Purpose |
 | --- | --- |
-| `contributors` | Account + receipt identity (business, representative, address, phone, email, Stripe customer). |
+| `contributors` | Account + receipt identity (business, representative, address, phone, email, role, status, TOTP, Stripe customer). |
 | `contribution_types` | Admin-editable dropdown values. |
 | `contributions` | One row per contribution; snapshotted type/description/amount; status, method, receipt number, provider refs. |
 | `subscriptions` | Reserved for recurring contributions. |
-| `magic_tokens` | Hashed, single-use login tokens. |
+| `invitations` | Email-bound, single-use signup tokens (hashed) with role and expiry. |
+| `magic_tokens` | Hashed, single-use login and signup-verification tokens. |
+| `audit_log` | Admin, invitation, signup, and authentication events. |
 | `payment_events` | Stripe webhook idempotency. |
-| `email_log` | Every receipt/login/monthly email and its status. |
+| `email_log` | Every receipt/login/invitation/monthly email and its status. |
 | `settings` | Runtime-editable copy and recipient lists. |
 
 Money source of truth: **Stripe**. The SQLite database is a fast, queryable
@@ -349,14 +382,17 @@ projection used for statements, receipts, and reporting.
 
 ## Next steps
 
-1. **Recurring contributions.** Add a frequency selector, create Stripe
+1. **Apply the remaining external steps** in `deploy/SECURITY-HARDENING.md`:
+   nginx/fail2ban hardening, offsite restic backups, private GitHub repo, CSPOA
+   SendGrid sender/DMARC, and live Stripe onboarding.
+2. **Recurring contributions.** Add a frequency selector, create Stripe
    subscription-mode Checkout sessions, store the subscription id, and record
    each renewal from `invoice.paid` as a new contribution row (so the statement
    stays complete). The Billing Portal already supports cancellation.
-2. **Additional processors.** `PaymentProvider` in `src/lib/payments/types.ts`
-   is the seam for Square/PayPal.
-3. **Passkeys** alongside magic links.
-4. **Admin audit log** for settings/type changes.
+3. **Passkeys** alongside magic links (the auth layer is ready for a credentials
+   table).
+4. **Optional WAF/bot layer.** CrowdSec + AppSec and a self-hosted Altcha
+   challenge; see `deploy/SECURITY-HARDENING.md`.
 5. **Multi-tenant / productization.** Add an `orgs` table and Stripe Connect
    Standard; `contributors` and `contributions` already carry org-scoped IDs.
 

@@ -43,13 +43,14 @@ export default async function AdminSecurityPage({
 
   if (!contributor.totpSecret) {
     const secret = generateTotpSecret();
+    const encrypted = encryptTotpSecret(secret);
     db.update(contributors)
-      .set({ totpSecret: encryptTotpSecret(secret), updatedAt: new Date() })
+      .set({ totpSecret: encrypted, updatedAt: new Date() })
       .where(eq(contributors.id, contributor.id))
       .run();
     contributor = {
       ...contributor,
-      totpSecret: encryptTotpSecret(secret),
+      totpSecret: encrypted,
     };
   }
 
