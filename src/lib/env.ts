@@ -34,7 +34,7 @@ export const env = {
   stripeSecretKey: process.env.STRIPE_SECRET_KEY ?? "",
   stripeWebhookSecret: process.env.STRIPE_WEBHOOK_SECRET ?? "",
   stripeProductId: (process.env.STRIPE_PRODUCT_ID ?? "").trim(),
-  minContributionCents: positiveInt(process.env.MIN_CONTRIBUTION_CENTS, 10_000),
+  minContributionCents: positiveInt(process.env.MIN_CONTRIBUTION_CENTS, 100),
   sendgridApiKey: process.env.SENDGRID_API_KEY ?? "",
   paymentsMock: bool(process.env.PAYMENTS_MOCK, false) || !process.env.STRIPE_SECRET_KEY,
   email: {

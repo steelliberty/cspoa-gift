@@ -4,7 +4,7 @@
 
 - [x] White CSPOA logo on admin-facing emails: promotion, demotion, 2FA reset,
       admin invitations, and the monthly report.
-- [x] Minimum contribution enforced at $100 (`MIN_CONTRIBUTION_CENTS`).
+- [x] Minimum contribution enforced at $1 (`MIN_CONTRIBUTION_CENTS`).
 - [x] Checkout line item displays “CSPOA Contribution”.
 - [x] Shared admin navigation with a back-to-admin-home link.
 
@@ -19,8 +19,8 @@
       `https://gift.cspoa.org/api/webhooks/stripe` with the five checked events.
 - [ ] Optional: set `STRIPE_PRODUCT_ID=prod_...` for the “CSPOA Contribution”
       product.
-- [ ] Run one real $100 contribution, verify webhook 200 and receipt email,
-      then refund it and verify `charge.refunded`.
+- [ ] Run one real contribution (for example $1), verify webhook 200 and receipt
+      email, then refund it and verify `charge.refunded`.
 - [ ] Apply nginx/fail2ban hardening:
       `sudo bash /opt/cspoa-give/deploy/apply-nginx-hardening.sh`.
 - [ ] Configure offsite restic backups to contentflux.

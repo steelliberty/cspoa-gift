@@ -51,7 +51,7 @@ type FormState = {
   agree: boolean;
 };
 
-const PRESETS = [100, 250, 500, 1000, 2500];
+const PRESETS = [1, 5, 10, 25, 50, 100, 250, 500, 1000];
 
 function FieldError({
   errors,
